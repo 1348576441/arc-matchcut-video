@@ -1,0 +1,67 @@
+[
+  {
+    "id": "01",
+    "image": "01_opening.jpg",
+    "video": "01_opening.mp4",
+    "zh": "四 川",
+    "en": "SICHUAN",
+    "hero": true,
+    "darkText": false,
+    "curved": false,
+    "offsetY": 0
+  },
+  {
+    "id": "02",
+    "image": "02_food.jpg",
+    "video": "02_food.mp4",
+    "zh": "四川火锅",
+    "en": "SICHUAN HOTPOT",
+    "hero": false,
+    "darkText": false,
+    "curved": false,
+    "offsetY": 0
+  },
+  {
+    "id": "03",
+    "image": "03_sunrise.jpg",
+    "video": "03_sunrise.mp4",
+    "zh": "贡嘎雪山 · 日出",
+    "en": "MOUNT GONGGA · SUNRISE",
+    "hero": false,
+    "darkText": false,
+    "curved": false,
+    "offsetY": 0
+  },
+  {
+    "id": "04",
+    "image": "04_light_bg.jpg",
+    "zh": "成都盖碗茶 · 竹叶青",
+    "en": "CHENGDU GAIWAN TEA",
+    "hero": false,
+    "darkText": true,
+    "curved": false,
+    "offsetY": 0
+  },
+  {
+    "id": "05",
+    "image": "05_wide_arc.jpg",
+    "zh": "九寨沟 · 五花海",
+    "en": "JIUZHAIGOU · FIVE FLOWER LAKE",
+    "hero": false,
+    "darkText": false,
+    "curved": true,
+    "offsetY": 0
+  },
+  {
+    "id": "06",
+    "image": "01_opening.jpg",
+    "video": "01_opening.mp4",
+    "videoStart": 0.5,
+    "zh": "四 川",
+    "en": "SICHUAN",
+    "hero": true,
+    "darkText": false,
+    "curved": false,
+    "offsetY": 0
+  }
+]
