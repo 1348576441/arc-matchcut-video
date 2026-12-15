@@ -1,0 +1,30 @@
+# 万物皆弧 · 4K 60fps 卡点大片 Agent Skill (`arc-matchcut-video`)
+
+一套让 **DeepSeek / 豆包 Harness、TRAE、Claude Code、OpenCode、Antigravity** 等任意支持执行本地命令的 AI Agent，手把手带你复刻「万物皆弧」城市/品牌 4K 60fps 卡点大片的完整技能包。
+
+## 目录结构
+
+```text
+arc-matchcut-video/                # 目录名取 SKILL.md frontmatter 里的 name
+├── SKILL.md                       # Agent 核心技能说明（放入对应 Agent 的 skills 目录即可激活）
+├── README.md                      # 给人类看的快速上手说明
+├── templates/
+│   └── shots.example.json         # 分镜字段示例（6 镜，含明暗文字、沿弧弯曲、offsetY 校准字段）
+└── scripts/
+    ├── 01_init_project.py         # 零依赖生成 16:9 圆弧模板/红线图 + 提取参考视频 BGM 与卡点
+    ├── 02_qa_contact_sheet.py     # 红线圆弧对齐质检拼图（加 --apply-offset 出成片真实对齐验收图）
+    └── 03_render_video.mjs        # 无头 Chrome 渲染透明沿弧字幕 + FFmpeg 一键合成 1080p60/4K60
+```
+
+## 怎么安装到你的 Agent 里？
+
+- **TRAE / Claude Code / OpenCode / Antigravity**：把整个 `arc-matchcut-video-skill` 文件夹复制到你的 `.agents/skills/` 或 `.claude/skills/` 目录下，重启对话。
+- **DeepSeek / 豆包 Harness（或其他本地 Coding Agent）**：直接把 `SKILL.md` 的路径告诉 Agent，说一句：
+  > 「请阅读 `arc-matchcut-video-skill/SKILL.md`，按照里面的流程一步一步带我制作一个【西安/杭州/北京/我的家乡】的万物皆弧 4K 卡点视频。」
+
+## 环境前置要求（均免费开源）
+
+- **Python 3.8+**（标准库零依赖，无需 `pip install` 任何第三方包）
+- **Node.js 18+**（零 npm 依赖，直接 `node` 运行）
+- **FFmpeg**（macOS: `brew install ffmpeg` / Windows: `winget install Gyan.FFmpeg`）
+- **Google Chrome 或 Microsoft Edge**（用于无头渲染高精透明沿弧中英文字幕）
