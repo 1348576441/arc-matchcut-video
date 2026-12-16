@@ -27,8 +27,10 @@ arc-matchcut-video/                # 目录名取 SKILL.md frontmatter 里的 na
 - **Python 3.12**（推荐）。音乐分析使用 [librosa](https://github.com/librosa/librosa)，可在独立环境安装 `librosa==0.11.0`，也可用以下命令直接运行。
 
 ```bash
-uv run --no-project --python 3.12 --with librosa==0.11.0 python scripts/01_init_project.py --project ./demo --bgm "音乐.wav"
+uv run --python 3.12 --script scripts/01_init_project.py --project ./demo --bgm "音乐.wav"
 ```
+
+uv 按脚本声明自动管理依赖，首次需联网。默认开场至少 0.6 秒。加 `--ref-video "参考.mp4"` 可将参考片切镜节奏对齐音乐拍点，仅音乐时根据响度和重音选拍。已有音频或切点时默认拒绝重跑，建议另建项目。确认重排后才使用 `--overwrite`，旧音频和卡点自动备份到 `assets/audio/backup-*/`。
 
 开工前可提供参考模板。独立音乐优先于参考片原声，按试听复核后的切点决定镜数。无音乐的新项目只生成模板。旧版按画面检测的 `--scene-threshold` 已移除。
 - **Node.js 18+**（零 npm 依赖，直接 `node` 运行）
