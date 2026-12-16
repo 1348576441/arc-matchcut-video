@@ -1,29 +1,20 @@
 #!/usr/bin/env python3
 """
 01_init_project.py
-零外部依赖初始化「万物皆弧」视频项目：
+初始化「万物皆弧」视频项目：
 1. 创建标准目录结构
 2. 生成 1920x1080 黑白圆弧垫图模板 (arc_template_16x9.png) 与透明红线质检图 (arc_guide_overlay.png)
-3. 可选：从参考视频提取 48kHz BGM 与精确卡点时间戳，或生成默认 20.11s 标准节奏表
+3. 有音源时按实际音轨提取节拍，无音源时只建项
 """
 
 import argparse
 import math
 import os
-import re
+import tempfile
 import struct
 import subprocess
 import sys
 import zlib
-
-# 默认 20.11s「前慢 -> 中段提速 -> 尾声骤停呼应」37 切点（38 段）标准节拍表
-DEFAULT_CUTS = [
-    1.317, 2.383, 3.400, 3.850, 4.317, 4.833, 5.433, 5.950, 6.517, 7.117,
-    7.617, 8.183, 8.783, 9.117, 9.517, 9.817, 10.250, 10.733, 11.050, 11.450,
-    11.783, 12.100, 12.533, 12.817, 13.050, 13.383, 13.683, 13.983, 14.317,
-    14.533, 14.817, 15.100, 15.383, 15.617, 15.817, 16.017, 17.783,
-]
-
 
 def save_png(path: str, width: int, height: int, rgba_bytes: bytes) -> None:
     def chunk(tag: bytes, data: bytes) -> bytes:
@@ -80,66 +71,40 @@ def generate_arc_templates(tpl_dir: str, top_y: int = 500, edge_y: int = 720) ->
     print(f"[OK] 红线质检参考图已生成: {ovl_path} (弧顶 y={top_y}, 边缘 y={edge_y}, 半径 R={R:.1f})")
 
 
-def extract_from_ref_video(
-    ref_video: str,
-    audio_dir: str,
-    threshold: float = 0.22,
-    min_gap: float = 0.08,
-    min_cut: float = 0.1,
-) -> None:
-    bgm_wav = os.path.join(audio_dir, "bgm.wav")
-    cuts_txt = os.path.join(audio_dir, "beat_cuts.txt")
+def analyze_music(source, audio_dir, min_gap, min_cut):
+    try:
+        import librosa
+    except ImportError:
+        sys.exit("[ERR] 缺少节拍分析依赖，请按 README 使用 uv 或安装 librosa==0.11.0")
 
-    r = subprocess.run(
-        ["ffmpeg", "-y", "-i", ref_video, "-vn", "-acodec", "pcm_s16le", "-ar", "48000", "-ac", "2", bgm_wav],
-        stdout=subprocess.DEVNULL,
-        stderr=subprocess.PIPE,
-        text=True,
-    )
-    if r.returncode != 0:
-        print(
-            f"[ERR] 参考视频没有可用的音轨，无法提取 BGM：{ref_video}\n"
-            f"      请改用 --bgm 单独提供音频文件。",
-            file=sys.stderr,
-        )
-        sys.exit(1)
-    print(f"[OK] 已从参考视频提取 48kHz BGM: {bgm_wav}")
-
-    proc = subprocess.run(
-        ["ffmpeg", "-i", ref_video, "-vf", f"select='gt(scene,{threshold})',showinfo", "-f", "null", "-"],
-        stdout=subprocess.PIPE,
-        stderr=subprocess.PIPE,
-        text=True,
-    )
-    raw_times = [float(m) for m in re.findall(r"pts_time:([0-9.]+)", proc.stderr)]
-    # 过滤同一次切镜被重复检出的抖动误检。
-    # 注意：阈值必须明显小于成片里真实存在的超快切（参考片实测有 0.167s 的真快切），
-    # 旧版写死 0.18s 会把这种真快切一并删掉，导致卡点整体错位。
-    cleaned = []
-    for t in raw_times:
-        if t < min_cut:
-            print(f"[WARN] 丢弃过早的切点 {t:.6f}s（早于 --min-cut {min_cut}s）")
-            continue
-        if cleaned and (t - cleaned[-1]) < min_gap:
-            print(
-                f"[WARN] 丢弃疑似抖动误检 {t:.6f}s"
-                f"（距上一切点仅 {t - cleaned[-1]:.3f}s，小于 --min-gap {min_gap}s）"
-            )
-            continue
-        cleaned.append(t)
-
-    with open(cuts_txt, "w", encoding="utf-8") as f:
-        for t in cleaned:
-            f.write(f"{t:.6f}\n")
-    print(f"[OK] 已检测并写入 {len(cleaned)} 个切镜卡点（共 {len(cleaned) + 1} 段）: {cuts_txt}")
+    # 在临时目录分析，失败时不覆盖原项目的音频和切点。
+    with tempfile.TemporaryDirectory(dir=audio_dir) as tmp:
+        wav = os.path.join(tmp, "bgm.wav")
+        subprocess.run(["ffmpeg", "-v", "error", "-i", source, "-map", "0:a:0",
+                        "-vn", "-ar", "48000", "-ac", "2", "-c:a", "pcm_s16le", wav], check=True)
+        samples, sr = librosa.load(wav, sr=24000)
+        duration = len(samples) / sr
+        _, beats = librosa.beat.beat_track(y=samples, sr=sr, hop_length=240, units="time")
+        cuts = []
+        for t in beats:
+            if max(min_cut, min_gap) <= t < duration - max(0.15, min_gap):
+                if not cuts or t - cuts[-1] >= min_gap:
+                    cuts.append(float(t))
+        if len(cuts) < 2:
+            sys.exit("[ERR] 未找到足够节拍，请试听并人工标点。本次未更新音频及切点，禁止沿用旧表。")
+        with open(os.path.join(tmp, "beat_cuts.txt"), "w", encoding="utf-8") as f:
+            for t in cuts:
+                f.write(f"{t:.6f}\n")
+        for name in ("bgm.wav", "beat_cuts.txt"):
+            os.replace(os.path.join(tmp, name), os.path.join(audio_dir, name))
+        print(f"[OK] 按音轨 {source} 检出 {len(cuts)} 个候选切点，时长 {duration:.3f} 秒。请试听复核。")
 
 
 def main() -> None:
     parser = argparse.ArgumentParser(description="初始化「万物皆弧」视频项目")
     parser.add_argument("--project", required=True, help="目标项目根目录路径")
-    parser.add_argument("--ref-video", default="", help="可选：参考卡点视频路径（自动提取 BGM 与切镜时间戳）")
-    parser.add_argument("--bgm", default="", help="可选：独立音频文件路径（mp3/wav/m4a）")
-    parser.add_argument("--scene-threshold", type=float, default=0.22, help="参考视频切镜检测灵敏度（默认 0.22）")
+    parser.add_argument("--ref-video", default="", help="可选：参考卡点视频路径（仅在未提供独立 BGM 时分析其音轨）")
+    parser.add_argument("--bgm", default="", help="可选：优先使用的独立音频文件路径（mp3/wav/m4a）")
     parser.add_argument(
         "--min-gap",
         type=float,
@@ -167,32 +132,16 @@ def main() -> None:
     generate_arc_templates(os.path.join(proj, "assets/templates"))
 
     audio_dir = os.path.join(proj, "assets/audio")
-    cuts_txt = os.path.join(audio_dir, "beat_cuts.txt")
-    bgm_wav = os.path.join(audio_dir, "bgm.wav")
-
-    if args.ref_video:
-        if not os.path.exists(args.ref_video):
-            print(f"[ERR] 参考视频不存在: {args.ref_video}", file=sys.stderr)
-            sys.exit(1)
-        extract_from_ref_video(args.ref_video, audio_dir, args.scene_threshold, args.min_gap, args.min_cut)
-    else:
-        with open(cuts_txt, "w", encoding="utf-8") as f:
-            for t in DEFAULT_CUTS:
-                f.write(f"{t:.6f}\n")
-        print(f"[OK] 已写入默认 38 段标准卡点节奏表: {cuts_txt}")
-        if args.bgm:
-            if not os.path.exists(args.bgm):
-                print(f"[ERR] BGM 文件不存在: {args.bgm}", file=sys.stderr)
-                sys.exit(1)
-            subprocess.run(
-                ["ffmpeg", "-y", "-i", args.bgm, "-acodec", "pcm_s16le", "-ar", "48000", "-ac", "2", bgm_wav],
-                stdout=subprocess.DEVNULL,
-                stderr=subprocess.DEVNULL,
-                check=True,
-            )
-            print(f"[OK] 已转换 BGM 为 48kHz WAV: {bgm_wav}")
-        else:
-            print(f"[TIP] 尚未提供 BGM，请稍后将音频放入 {bgm_wav}（或重新带 --bgm / --ref-video 运行本脚本）")
+    source = args.bgm or args.ref_video
+    existing = os.path.join(audio_dir, "bgm.wav")
+    if not source and os.path.isfile(existing):
+        source = existing
+    if not source:
+        print("[TIP] 暂无音频，仅建项。请提供 --bgm 后再确定切点。")
+        return
+    if not os.path.isfile(source):
+        sys.exit(f"[ERR] 音源不存在：{source}")
+    analyze_music(source, audio_dir, args.min_gap, args.min_cut)
 
 
 if __name__ == "__main__":
