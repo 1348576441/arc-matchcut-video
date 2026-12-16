@@ -11,7 +11,7 @@ arc-matchcut-video/                # 目录名取 SKILL.md frontmatter 里的 na
 ├── templates/
 │   └── shots.example.json         # 分镜字段示例（6 镜，含明暗文字、沿弧弯曲、offsetY 校准字段）
 └── scripts/
-    ├── 01_init_project.py         # 零依赖生成 16:9 圆弧模板/红线图 + 提取参考视频 BGM 与卡点
+    ├── 01_init_project.py         # 生成圆弧模板和红线图，按实际音乐检测节拍
     ├── 02_qa_contact_sheet.py     # 红线圆弧对齐质检拼图（加 --apply-offset 出成片真实对齐验收图）
     └── 03_render_video.mjs        # 无头 Chrome 渲染透明沿弧字幕 + FFmpeg 一键合成 1080p60/4K60
 ```
@@ -24,7 +24,13 @@ arc-matchcut-video/                # 目录名取 SKILL.md frontmatter 里的 na
 
 ## 环境前置要求（均免费开源）
 
-- **Python 3.8+**（标准库零依赖，无需 `pip install` 任何第三方包）
+- **Python 3.12**（推荐）。音乐分析使用 [librosa](https://github.com/librosa/librosa)，可在独立环境安装 `librosa==0.11.0`，也可用以下命令直接运行。
+
+```bash
+uv run --no-project --python 3.12 --with librosa==0.11.0 python scripts/01_init_project.py --project ./demo --bgm "音乐.wav"
+```
+
+开工前可提供参考模板。独立音乐优先于参考片原声，按试听复核后的切点决定镜数。无音乐的新项目只生成模板。旧版按画面检测的 `--scene-threshold` 已移除。
 - **Node.js 18+**（零 npm 依赖，直接 `node` 运行）
 - **FFmpeg**（macOS: `brew install ffmpeg` / Windows: `winget install Gyan.FFmpeg`）
 - **Google Chrome 或 Microsoft Edge**（用于无头渲染高精透明沿弧中英文字幕）
